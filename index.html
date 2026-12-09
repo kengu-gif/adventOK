@@ -19,12 +19,38 @@
   }
 
   h1 {
-    margin: 18px 0 4px;
+    margin: 14px 0 2px;
     font-size: clamp(24px, 5vw, 40px);
     color: #ffd76e;
     text-shadow: 0 0 15px rgba(255, 215, 110, .5);
   }
-  .subtitle { opacity: .8; margin-bottom: 10px; font-size: 15px; }
+  .subtitle { opacity: .8; margin-bottom: 6px; font-size: 15px; }
+  .progress { margin: 4px 0 10px; font-size: 15px; opacity: .9; }
+
+  /* ===== Отсчёт до Нового года ===== */
+  .countdown {
+    display: flex;
+    gap: 10px;
+    margin: 8px 0 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .cd-box {
+    background: rgba(255,255,255,.08);
+    border: 1px solid rgba(255,255,255,.25);
+    border-radius: 12px;
+    padding: 8px 14px;
+    min-width: 74px;
+    text-align: center;
+    backdrop-filter: blur(4px);
+  }
+  .cd-box .val {
+    font-size: clamp(22px, 4vw, 32px);
+    font-weight: bold;
+    color: #ffd76e;
+    font-variant-numeric: tabular-nums;
+  }
+  .cd-box .lbl { font-size: 12px; opacity: .8; text-transform: uppercase; letter-spacing: 1px; }
 
   /* ===== Снег ===== */
   .snowflake {
@@ -45,7 +71,7 @@
   .tree {
     position: relative;
     width: min(92vw, 430px);
-    height: min(135vw, 640px);
+    height: min(125vw, 600px);
     margin-bottom: 30px;
   }
 
@@ -101,7 +127,7 @@
     transition: transform .2s, box-shadow .2s;
     z-index: 4;
   }
-  .ball::before {  /* крепление */
+  .ball::before {
     content: '';
     position: absolute;
     top: -6px; left: 50%;
@@ -150,21 +176,14 @@
     text-align: center;
     box-shadow: 0 15px 50px rgba(0,0,0,.5);
     animation: pop .3s ease;
+    z-index: 110;
   }
   @keyframes pop {
     from { transform: scale(.6); opacity: 0; }
     to   { transform: scale(1);  opacity: 1; }
   }
-  .modal .num {
-    font-size: 44px;
-    font-weight: bold;
-    color: #c62828;
-  }
-  .modal .task {
-    font-size: 19px;
-    margin: 14px 0 20px;
-    line-height: 1.45;
-  }
+  .modal .num { font-size: 44px; font-weight: bold; color: #c62828; }
+  .modal .task { font-size: 19px; margin: 14px 0 20px; line-height: 1.45; }
   .modal button {
     background: #c62828;
     color: #fff;
@@ -176,10 +195,64 @@
   }
   .modal button:hover { background: #a31f1f; }
 
-  .progress {
-    margin: 6px 0 16px;
-    font-size: 15px;
-    opacity: .9;
+  /* ===== Фейерверк (canvas) ===== */
+  #fxCanvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 90;
+  }
+
+  /* ===== Снежная буря ===== */
+  .storm {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 95;
+  }
+  .storm .flake {
+    position: absolute;
+    top: -20px;
+    color: #fff;
+    font-size: 26px;
+    opacity: .95;
+    animation: stormFall linear forwards;
+  }
+  @keyframes stormFall {
+    to { transform: translateY(110vh) translateX(-40vw) rotate(720deg); }
+  }
+
+  /* ===== Олени и гномики ===== */
+  .critter {
+    position: fixed;
+    font-size: clamp(40px, 8vw, 72px);
+    z-index: 96;
+    pointer-events: none;
+    animation: ride 4.5s ease-in-out forwards;
+  }
+  @keyframes ride {
+    0%   { transform: translateX(-15vw) translateY(0) rotate(-8deg); }
+    30%  { transform: translateX(25vw) translateY(-6vh) rotate(6deg); }
+    60%  { transform: translateX(70vw) translateY(2vh) rotate(-5deg); }
+    100% { transform: translateX(115vw) translateY(-4vh) rotate(4deg); }
+  }
+
+  .newyear-msg {
+    position: fixed;
+    top: 30%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(.5);
+    font-size: clamp(28px, 7vw, 64px);
+    color: #ffd76e;
+    text-shadow: 0 0 25px rgba(255,215,110,.9);
+    opacity: 0;
+    z-index: 120;
+    pointer-events: none;
+    transition: all 1s ease;
+  }
+  .newyear-msg.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
   }
 </style>
 </head>
@@ -187,6 +260,15 @@
 
 <h1>🎄 Адвент-ёлка</h1>
 <p class="subtitle">Открывай по шарику каждый день до Нового года!</p>
+
+<!-- Отсчёт до Нового года (московское время) -->
+<div class="countdown" id="countdown">
+  <div class="cd-box"><div class="val" id="cdDays">--</div><div class="lbl">дней</div></div>
+  <div class="cd-box"><div class="val" id="cdHours">--</div><div class="lbl">часов</div></div>
+  <div class="cd-box"><div class="val" id="cdMin">--</div><div class="lbl">минут</div></div>
+  <div class="cd-box"><div class="val" id="cdSec">--</div><div class="lbl">секунд</div></div>
+</div>
+
 <p class="progress" id="progress"></p>
 
 <div class="tree" id="tree">
@@ -206,6 +288,9 @@
     <button onclick="closeModal()">Отлично! 🎁</button>
   </div>
 </div>
+
+<canvas id="fxCanvas"></canvas>
+<div class="newyear-msg" id="nyMsg">🎉 С НОВЫМ ГОДОМ! 🎉</div>
 
 <script>
 // ===== Задания (можно менять на свои!) =====
@@ -253,15 +338,174 @@ const tree = document.getElementById('tree');
 const modalBg = document.getElementById('modalBg');
 const opened = JSON.parse(localStorage.getItem('adventOpened') || '[]');
 
-// Проверка: можно ли открывать шарик (по дню)
-function isDayAllowed(day) {
-  const now = new Date();
-  // Хотите, чтобы всё было открыто всегда — замените строку ниже на: return true;
-  if (now.getMonth() === 11) return now.getDate() >= day; // декабрь
-  if (now.getMonth() > 11 || now.getFullYear() > 2025) return true; // после декабря
-  return false;
+/* ===== Московское время ===== */
+const MSK_OFFSET = 3 * 60; // UTC+3, минуты
+
+function mskNow() {
+  const utc = Date.now() + new Date().getTimezoneOffset() * 60000;
+  return new Date(utc + MSK_OFFSET * 60000);
 }
 
+/* Можно ли открывать шарик (по дате в Москве) */
+function isDayAllowed(day) {
+  const now = mskNow();
+  const y = now.getFullYear();
+  // Новый год в эту полночь по Москве: 1 января следующего года
+  const ny = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0) - MSK_OFFSET * 60000);
+  if (now.getTime() >= ny.getTime()) return false; // праздники — все открыты, отсчёт пойдёт заново
+  const dayInDec = (now.getMonth() === 11) ? now.getDate() : 0;
+  return dayInDec >= day;
+}
+
+/* ===== Отсчёт до Нового года (по Москве) ===== */
+function updateCountdown() {
+  const now = mskNow();
+  const y = now.getFullYear();
+  const target = new Date(Date.UTC(y + 1, 0, 1, 0, 0, 0) - MSK_OFFSET * 60000);
+  let diff = target.getTime() - now.getTime();
+
+  if (diff <= 0) {
+    // Сейчас январь или позднее — ждём следующего Нового года
+    const target2 = new Date(Date.UTC(y + 2, 0, 1, 0, 0, 0) - MSK_OFFSET * 60000);
+    diff = target2.getTime() - now.getTime();
+    document.getElementById('cdDays').textContent = Math.floor(diff / 86400000);
+    document.getElementById('cdHours').textContent = '--';
+    document.getElementById('cdMin').textContent = '--';
+    document.getElementById('cdSec').textContent = '--';
+    document.querySelector('.cd-box:nth-child(1) .lbl').textContent = 'дней до НГ';
+    return;
+  }
+
+  if (now.getMonth() !== 11) {
+    // Не декабрь — показываем просто дни до НГ
+    document.getElementById('cdDays').textContent = Math.floor(diff / 86400000);
+    document.getElementById('cdHours').textContent = '🎉';
+    document.getElementById('cdMin').textContent = 'до';
+    document.getElementById('cdSec').textContent = 'НГ!';
+    return;
+  }
+
+  const d = Math.floor(diff / 86400000);
+  const h = Math.floor(diff % 86400000 / 3600000);
+  const m = Math.floor(diff % 3600000 / 60000);
+  const s = Math.floor(diff % 60000 / 1000);
+  document.getElementById('cdDays').textContent = d;
+  document.getElementById('cdHours').textContent = h;
+  document.getElementById('cdMin').textContent = m;
+  document.getElementById('cdSec').textContent = s;
+}
+setInterval(updateCountdown, 1000);
+updateCountdown();
+
+/* ===== Фейерверк ===== */
+const canvas = document.getElementById('fxCanvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+
+function resizeCanvas() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight;
+}
+resizeCanvas();
+addEventListener('resize', resizeCanvas);
+
+const FX_COLORS = ['#ffd76e', '#ff6b6b', '#6bd6ff', '#b388ff', '#7cffb2', '#ff9ff3'];
+
+function spawnFirework(x, y) {
+  const color = FX_COLORS[Math.floor(Math.random() * FX_COLORS.length)];
+  const n = 60 + Math.floor(Math.random() * 40);
+  for (let i = 0; i < n; i++) {
+    const angle = (Math.PI * 2 * i) / n + Math.random() * 0.3;
+    const speed = 2 + Math.random() * 4.5;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life: 1,
+      color: color,
+      size: 2 + Math.random() * 3
+    });
+  }
+}
+
+function drawParticles() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  particles = particles.filter(p => p.life > 0);
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.05;      // гравитация
+    p.vx *= 0.98;      // затухание
+    p.vy *= 0.98;
+    p.life -= 0.012;
+    ctx.globalAlpha = Math.max(p.life, 0);
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  if (particles.length) requestAnimationFrame(drawParticles);
+}
+
+function fireworksShow() {
+  // 5 залпов в разных местах
+  for (let i = 0; i < 5; i++) {
+    setTimeout(() => {
+      spawnFirework(
+        canvas.width * (0.15 + Math.random() * 0.7),
+        canvas.height * (0.15 + Math.random() * 0.35)
+      );
+      if (!particles.length || particles.length < 10) requestAnimationFrame(drawParticles);
+    }, i * 450);
+  }
+}
+
+/* ===== Снежная буря ===== */
+function snowStorm() {
+  const storm = document.createElement('div');
+  storm.className = 'storm';
+  document.body.appendChild(storm);
+  for (let i = 0; i < 90; i++) {
+    const f = document.createElement('div');
+    f.className = 'flake';
+    f.textContent = Math.random() > 0.5 ? '❄' : '✦';
+    f.style.left = Math.random() * 110 + 'vw';
+    f.style.fontSize = 10 + Math.random() * 22 + 'px';
+    f.style.animationDuration = 1.5 + Math.random() * 2.5 + 's';
+    f.style.animationDelay = Math.random() * 1.2 + 's';
+    storm.appendChild(f);
+  }
+  setTimeout(() => storm.remove(), 5500);
+}
+
+/* ===== Олени и гномики ===== */
+function critters() {
+  const kinds = ['🦌🛷', '🧙‍♂️', '🧝', '🦌', '🧙‍♀️', '🦌🦌'];
+  kinds.forEach((k, i) => {
+    setTimeout(() => {
+      const c = document.createElement('div');
+      c.className = 'critter';
+      c.textContent = k;
+      c.style.top = (15 + Math.random() * 55) + 'vh';
+      if (i % 2 === 1) {
+        c.style.right = '-10vw';
+        c.style.animationDirection = 'reverse'; // часть едет справа налево
+      }
+      document.body.appendChild(c);
+      setTimeout(() => c.remove(), 4800);
+    }, i * 500);
+  });
+}
+
+/* ===== Большой эффект при открытии шарика ===== */
+function celebrate() {
+  fireworksShow();
+  snowStorm();
+  critters();
+}
+
+/* ===== Шарики ===== */
 function updateProgress() {
   document.getElementById('progress').textContent =
     `Открыто шариков: ${opened.length} из ${tasks.length} ✨`;
@@ -290,6 +534,8 @@ tasks.forEach((task, i) => {
       localStorage.setItem('adventOpened', JSON.stringify(opened));
       ball.classList.add('opened');
       updateProgress();
+      // Праздничный эффект — только при первом открытии
+      setTimeout(celebrate, 300);
     }
   });
   tree.appendChild(ball);
@@ -299,7 +545,7 @@ function closeModal() { modalBg.classList.remove('show'); }
 modalBg.addEventListener('click', e => { if (e.target === modalBg) closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
-// Снег
+/* ===== Фоновый снег ===== */
 for (let i = 0; i < 40; i++) {
   const f = document.createElement('div');
   f.className = 'snowflake';
@@ -311,7 +557,18 @@ for (let i = 0; i < 40; i++) {
   document.body.appendChild(f);
 }
 
+/* ===== Приветствие в сам Новый год ===== */
+const nowMsk = mskNow();
+if (nowMsk.getMonth() === 0 && nowMsk.getDate() === 1) {
+  setTimeout(() => {
+    document.getElementById('nyMsg').classList.add('show');
+    celebrate();
+    setTimeout(() => document.getElementById('nyMsg').classList.remove('show'), 6000);
+  }, 800);
+}
+
 updateProgress();
 </script>
 </body>
 </html>
+
